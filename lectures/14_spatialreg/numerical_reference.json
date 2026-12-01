@@ -1,0 +1,30 @@
+{
+  "original_OLS": {
+    "heat": 0.16200015193271194,
+    "SE": 0.01134305556643165,
+    "HC3": 0.01549495764109848,
+    "residual_I": 0.23169673181535888
+  },
+  "new_outcome_independent_ML_reference": {
+    "lag": {
+      "spatial_parameter": 0.39860198916841005,
+      "heat_structural_coefficient": 0.1842736064411702,
+      "AIC": 1866.2677896355028,
+      "direct": 0.19274190775110606,
+      "indirect": 0.11366683175630232,
+      "total": 0.3064087395074084,
+      "innovation_I": -0.045643669651516824
+    },
+    "error": {
+      "spatial_parameter": 0.3395351215226032,
+      "heat_structural_coefficient": 0.16859458195786167,
+      "AIC": 2015.6121076400354
+    },
+    "OLS": {
+      "heat_slope": 0.18189152813297096,
+      "AIC": 2043.727541302395,
+      "residual_I": 0.11725471071770935
+    }
+  },
+  "note": "Not native R or Quarto execution. No sphet GM estimates are asserted."
+}

@@ -59,3 +59,8 @@ date-format: medium
 - ([Regression notes](./lectures/12_regression1/01_lecture_notes.qmd){target="_blank"})
 - ([Regression workflow: Heat and Health Example: OLS](./lectures/13_GEOG531_SC_Heat_Lab/GEOG531_SC_Heat_OLS_to_Spatial.qmd){target="_blank"})
 - ([Regression workflow: Heat and Health Example:Logistic and Poisson](./lectures/13_GEOG531_SC_Heat_Lab/GEOG531_SC_Heat_Logistic_Poisson.qmd){target="_blank"})
+
+#### Week 15: Spatial Regression and wrap up
+
+- ([Introduction to Spatial Regression](./lectures/14_spatialreg/01_spatial_regression_slides.qmd){target="_blank"})
+- ([Spatial Regression Demo](./lectures/14_spatialreg/02_spatial_regression_demo.qmd){target="_blank"})

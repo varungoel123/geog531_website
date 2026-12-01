@@ -1,0 +1,11 @@
+:root { --r-main-font: "Aptos", "Arial", sans-serif; --r-heading-font: "Aptos", "Arial", sans-serif; --r-main-font-size: 40px; --r-heading-color: #173e50; --r-main-color: #22323e; --r-link-color: #087d98; }
+.reveal h1 { font-size: 1.75em; line-height: 1.15; }
+.reveal h2 { font-size: 1.35em; margin-bottom: .65em; text-transform: none; }
+.reveal p, .reveal li { line-height: 1.35; }
+.reveal strong { color: #116e82; }
+.reveal table { font-size: .76em; line-height: 1.35; width: 100%; }
+.reveal table th { background: #e8f2f4; color: #173e50; }
+.reveal table td, .reveal table th { padding: .45em .55em; border-bottom: 1px solid #c6d7de; }
+.reveal img { max-height: 445px; object-fit: contain; }
+.reveal .small { font-size: .73em; }
+.reveal .slide-number { font-size: 16px; }

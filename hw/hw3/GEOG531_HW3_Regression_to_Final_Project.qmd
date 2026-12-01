@@ -47,7 +47,7 @@ State your main exposure–outcome question, unit of analysis, geographic settin
 Choose your starting family based on **what the outcome measures**, rather than the predictor's type:
 
 | Outcome | Starting model | What you model |
-|:-----------------------|:-----------------------|:-----------------------|
+|:---|:---|:---|
 | Continuous measurement or area mean | OLS linear regression | Expected outcome |
 | Binary event, coded 0/1 | Logistic regression | Probability of the event through its log-odds |
 | Nonnegative integer event count | Poisson regression | Expected count; an offset permits rate comparisons |
@@ -63,7 +63,7 @@ Reproduce your HW2 DAG and identify the exposure, outcome, and proposed confound
 Create a variable-definition table:
 
 | Variable | Concept and role | Actual measure and timing | Units or categories/reference | Coding or transformation |
-|:--------------|:--------------|:--------------|:--------------|:--------------|
+|:---|:---|:---|:---|:---|
 | Your exposure | Exposure | Source and measurement period | Meaning of one unit | Any rescaling |
 | Your outcome | Outcome | Source and measurement period | Outcome scale or definition of 1 | Any recoding |
 | Each candidate covariate | Confounder, mediator, moderator, or other | Include whether measured before exposure | Units and reference category | Final coding |
@@ -87,7 +87,7 @@ Add the confounders from your adjustment strategy. Use the [**same number of obs
 Use the following as a **guiding checklist, not a set of pass/fail gates**. Every student should address each relevant row, but only run the diagnostics applicable to your model. “Not applicable” needs a short explanation. Use an informative visual or a suitable numerical check, interpret the finding, and explain your response. Do not run every possible test or keep revising until a desired p-value appears.
 
 | Check | What to examine | How to respond thoughtfully |
-|:-----------------------|:-----------------------|:-----------------------|
+|:---|:---|:---|
 | Functional form: all families | Residuals against fitted values and each continuous predictor; use smoothers. For GLMs, linearity applies to log-odds/log expected counts, not response-scale curves. | Consider a justified transformation, quadratic term, or other supported shape. Recheck the adjusted model. |
 | Collinearity: adjusted models | `car::vif()`; identify redundant measurements and explain factor/GVIF output if relevant. | Investigate overlap; retain causally necessary variables. Do not automatically drop a confounder because VIF is high. |
 | Unusual/influential observations: all | Residuals, leverage, and Cook's distance; verify suspicious values. | Correct verified errors. For valid influential records, assess sensitivity and report it; do not delete the top-ranked records automatically. |
@@ -105,7 +105,7 @@ Use the following as a **guiding checklist, not a set of pass/fail gates**. Ever
 **Keep a decision log** with at least three substantive entries. For example:
 
 | Concern and evidence | Choice and reasoning | Consequence or remaining uncertainty |
-|:-----------------------|:-----------------------|:-----------------------|
+|:---|:---|:---|
 | Describe your actual finding | State what you changed or retained, and why | Explain what improved or remains unresolved |
 
 End with a model you can reasonably defend, even if some concerns remain. Ordinary HC3 does not handle spatial or within-group dependence; flag that limitation rather than claiming it has been solved. No simulation “truth” or oracle bias calculation is available for your real data. A changing exposure coefficient is not itself proof that adjustment removed bias. In logistic regression, adjusted and crude odds ratios can differ even without confounding.

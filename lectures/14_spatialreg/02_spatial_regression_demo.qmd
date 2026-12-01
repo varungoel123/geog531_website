@@ -1,0 +1,324 @@
+---
+title: "Spatial regression in action"
+subtitle: "GEOG 531 · A 30-minute guided demonstration"
+author: "Varun Goel"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    embed-resources: true
+    code-copy: true
+    fig-width: 9
+    fig-height: 4.5
+execute:
+  echo: true
+  warning: true
+  message: false
+  error: false
+---
+
+## Today's question
+
+**Why can county fixed effects leave a geographic pattern in the errors, and how can spatial models change our results?**
+
+Part A continues the earlier lab's **original continuous outcome**, `poor_health_days`: tract mean poor-physical-health days in a 30-day window, averaged across people surveyed in a hypothetical year. We retain its correct curved mean, county effects, and unequal error variance. Part B creates an explicitly different continuous **health-burden index** to show a true outcome-feedback process. Do not compare effect sizes across these two outcome scales as if they estimated the same quantity.
+
+All 736 tracts and 46 county groups are invented. The grid is schematic, not actual South Carolina geography. We use the previously audited clean data, before the categorical/interaction outcome extension. Each tract has equal weight.
+
+
+### Posit Cloud setup
+
+
+```{r}
+#| label: install
+#| eval: false
+install.packages(c("tidyverse", "broom", "sandwich", "lmtest",
+                   "spdep", "sphet", "spatialreg", "knitr", "rmarkdown"))
+```
+
+```{r}
+#| label: setup
+needed <- c("tidyverse", "broom", "sandwich", "lmtest", "spdep", "sphet", "spatialreg")
+missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing)) stop("Install first: ", paste(missing, collapse = ", "))
+library(tidyverse)
+library(broom)
+# Keep the standard names: spatial packages inspect this contrast metadata.
+options(contrasts = c(unordered = "contr.treatment", ordered = "contr.poly"))
+theme_set(theme_minimal(base_size = 13))
+```
+
+```{r}
+#| label: teaching-data
+#| code-fold: true
+#| code-summary: "Supplied audited data: no download required"
+dat <- read_rds("dat.rds")
+```
+
+## A1. Pick up where we stopped
+
+We retain poverty and the curved impervious-cover relationship from the DAG-guided mean model. County indicators absorb the additive county-constant context. We omit disruption because our original target includes the mediated pathway through disruption.
+
+```{r}
+#| label: restore-models
+dat <- dat |> mutate(county_id = factor(county_id),
+                       impervious_c10_sq = impervious_c10^2)
+stopifnot(nrow(dat) == 736, n_distinct(dat$county_id) == 46,
+          !anyDuplicated(dat$tract_id), !anyNA(dat))
+m_curve <- lm(poor_health_days ~ heat_days + poverty_pct +
+                impervious_c10 + impervious_c10_sq, data = dat)
+m_fe <- update(m_curve, . ~ . + county_id)
+
+bind_rows(tidy(m_curve) |> mutate(specification = "Adjusted curved mean"),
+          tidy(m_fe) |> mutate(specification = "Plus county fixed effects")) |>
+  filter(term == "heat_days") |>
+  select(specification, estimate, std.error)
+```
+
+You should recover a heat slope near **0.243 before county effects** and **0.162 after county effects**. Adding county effects changes the mean specification and the comparisons that identify the slope. It does not automatically model correlation among tract errors.
+
+```{r}
+#| label: map-helper
+#| code-fold: true
+county_bounds <- dat |>
+  group_by(county_id) |>
+  summarise(xmin = min(x) - .5, xmax = max(x) + .5,
+            ymin = min(y) - .5, ymax = max(y) + .5, .groups = "drop")
+map_values <- function(values, title) {
+  dat |>
+    mutate(value = as.numeric(values)) |>
+    ggplot(aes(x, y, fill = value)) +
+    geom_tile() +
+    geom_rect(data = county_bounds,
+              aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+              inherit.aes = FALSE, fill = NA, color = "grey35", linewidth = .3) +
+    scale_fill_gradient2(low = "#237ba0", mid = "white", high = "#d45a42", midpoint = 0) +
+    coord_equal() + theme_void() +
+    labs(title = title, fill = "Residual",
+         caption = "736 invented tracts; boundaries mark invented county groups")
+}
+```
+
+```{r}
+#| label: map-fe
+map_values(residuals(m_fe), "County-FE OLS: where are the remaining misses?")
+```
+
+**Predict:** Why could an unexplained health-service shock affect tracts on both sides of a county border? Why would subtracting each county's baseline not remove that shock?
+
+## A2. Define spatial relationships before fitting
+
+Our rook neighbors share a side, including across county borders. Rows of `W` average neighboring values, so every row sums to 1. These artificial coordinates are not longitude/latitude. This is an assumed neighborhood graph, not an empirical finding about real health pathways.
+
+```{r}
+#| label: neighbors
+# Manhattan distance 1 identifies side-sharing tiles on this exact grid.
+A <- 1 * ((abs(outer(dat$x, dat$x, "-")) +
+             abs(outer(dat$y, dat$y, "-"))) == 1)
+W <- A / rowSums(A)
+dimnames(W) <- list(dat$tract_id, dat$tract_id)
+stopifnot(all(rowSums(A) > 0), all(diag(W) == 0),
+          all(abs(rowSums(W) - 1) < 1e-12),
+          identical(rownames(W), dat$tract_id))
+listw <- spdep::mat2listw(W, row.names = dat$tract_id, style = "W")
+
+tibble(number_of_neighbors = rowSums(A)) |> count(number_of_neighbors)
+```
+
+**Data and weights must stay in the same order.** If records are filtered or reordered, rebuild or consistently subset/reorder the weights. No records are missing here. For real polygons, build the graph from appropriate geometry and explicitly handle islands and disconnected components.
+
+```{r}
+#| label: moran-display
+# Descriptive Moran's I. This is supplied arithmetic, not a hypothesis test.
+moran_I <- function(v, W) {
+  z <- as.numeric(v) - mean(v)
+  as.numeric(length(z) / sum(W) * crossprod(z, W %*% z) / crossprod(z))
+}
+tibble(specification = c("Adjusted curved mean", "County fixed effects"),
+       residual_Moran_I = c(moran_I(residuals(m_curve), W),
+                            moran_I(residuals(m_fe), W)))
+
+tibble(residual = as.numeric(scale(residuals(m_fe))),
+       neighbor_average = as.numeric(W %*% scale(residuals(m_fe)))) |>
+  ggplot(aes(residual, neighbor_average)) +
+  geom_point(alpha = .35, color = "#237ba0") +
+  geom_smooth(method = "lm", se = FALSE, color = "#d45a42") +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  labs(x = "Standardized OLS residual", y = "Average neighboring residual",
+       title = "Do neighboring tracts share the same direction of error?")
+```
+
+Expect I near **0.483 before county effects** and **0.232 after**. Positive values describe neighbor similarity for this W. We do not attach a naive permutation p-value: regression fitting and heteroskedasticity complicate formal inference. Moran's I alone cannot distinguish an omitted predictor, error dependence, or outcome feedback.
+
+## A3. Spatial error: retain the mean and model the connected errors
+
+The original simulation generated spatially correlated errors, rather than feedback between health outcomes. A spatial-error model therefore matches its intended mechanism. The innovations also have unequal variances, so we use **`sphet` with `het = TRUE`**. A default equal-variance spatial ML model would introduce an assumption that this simulation violates. No generalized-moments derivation is required.
+
+```{r}
+#| label: sem
+mean_formula <- formula(m_fe)
+sem <- sphet::spreg(mean_formula, data = as.data.frame(dat),
+                    listw = listw, model = "error", het = TRUE)
+summary(sem)
+```
+
+Find the heat coefficient and its reported standard error. The final spatial parameter describes error dependence; it is not an exposure effect. Software may use different Greek-letter names, so identify it by its role.
+
+```{r}
+#| label: sem-extraction
+#| code-fold: true
+# sphet documents regression coefficients followed by the spatial error parameter,
+# and the covariance matrix in $var. Validate the ordering before using it.
+X <- model.matrix(m_fe)
+b_sem <- drop(sem$coefficients)
+k <- ncol(X)
+stopifnot(length(b_sem) == k + 1L,
+          all(names(b_sem)[seq_len(k)] == colnames(X)))
+V_sem <- sem$var
+j <- match("heat_days", colnames(X))
+sem_heat <- as.numeric(b_sem[j])
+sem_heat_se <- sqrt(as.numeric(V_sem[j, j]))
+spatial_error_parameter <- as.numeric(b_sem[k + 1L])
+```
+
+```{r}
+#| label: uncertainty-comparison
+# This supplied display helper keeps the comparison on the SAME heat/day scale.
+ols_heat <- tidy(m_fe, conf.int = TRUE) |> filter(term == "heat_days")
+V_hc3 <- sandwich::vcovHC(m_fe, type = "HC3")
+se_hc3 <- sqrt(V_hc3["heat_days", "heat_days"])
+tcrit <- qt(.975, df.residual(m_fe))
+comparison <- tibble(
+  specification = c("County-FE OLS: ordinary", "County-FE OLS: HC3", "County-FE spatial error: heteroskedastic GM"),
+  estimate = c(ols_heat$estimate, ols_heat$estimate, sem_heat),
+  std_error = c(ols_heat$std.error, se_hc3, sem_heat_se),
+  conf_low = c(ols_heat$conf.low, ols_heat$estimate - tcrit * se_hc3,
+               sem_heat - qnorm(.975) * sem_heat_se),
+  conf_high = c(ols_heat$conf.high, ols_heat$estimate + tcrit * se_hc3,
+                sem_heat + qnorm(.975) * sem_heat_se))
+comparison
+comparison |>
+  ggplot(aes(estimate, specification)) +
+  geom_segment(aes(x = conf_low, xend = conf_high, yend = specification), linewidth = .8) +
+  geom_point(size = 3, color = "#237ba0") +
+  geom_vline(xintercept = .18, linetype = "dashed") +
+  labs(x = "Mean poor-health days per additional heat day (95% interval)", y = NULL,
+       caption = "Dashed = simulation truth .18. OLS uses t intervals; spatial GM uses large-sample normal intervals.")
+```
+
+**Discuss:** HC3 leaves the heat estimate unchanged but changes its uncertainty. The spatial-error estimator can change both the point estimate and uncertainty. Interpret your actual output; neither change is guaranteed to be large, and a spatial interval need not be wider. HC3 alone does not handle spatial dependence. When the mean is correct and errors are exogenous, correlation alone need not bias OLS; this is one finite sample, so proximity to the known .18 is not proof of a superior procedure.
+
+### Which residual belongs on the next map?
+
+In an SEM, **raw disturbances can remain spatially correlated by design**. The relevant next check concerns the new, filtered errors after accounting for the fitted spatial error process.
+
+```{r}
+#| label: filtered-innovations
+raw_disturbance <- dat$poor_health_days - as.numeric(X %*% b_sem[seq_len(k)])
+innovation <- raw_disturbance - spatial_error_parameter * as.numeric(W %*% raw_disturbance)
+map_values(innovation, "Spatial-error model: estimated remaining error")
+tibble(quantity = c("OLS residual", "SEM raw disturbance", "SEM filtered error"),
+       descriptive_I = c(moran_I(residuals(m_fe), W),
+                          moran_I(raw_disturbance, W), moran_I(innovation, W)))
+```
+
+Look for remaining patterns rather than demanding exactly zero Moran's I. Unequal error variances remain allowed. These are descriptive post-fit checks, not a fully calibrated test of model adequacy. First-order mean misspecification or an omitted confounder can remain even when the innovation map looks mixed.
+
+## B1. A different experiment: outcomes really feed back
+
+**New outcome: `spillover_index`, a continuous health-burden index in arbitrary units.** The locations, heat, poverty, and impervious cover are unchanged. The county baseline is a known invented function of county-group number. A tract's index responds to neighbors' indices, with some feedback strength. 
+
+```{r}
+#| label: spillover-generation
+#| code-fold: true
+# Supplied deterministic normal draws, also used for independent numerical checks.
+state <- 5311201
+u <- numeric(nrow(dat))
+for (i in seq_along(u)) {
+  state <- (16807 * state) %% 2147483647
+  u[i] <- state / 2147483647
+}
+n <- nrow(dat)
+county_baseline <- .4 * sin(as.integer(dat$county_id) / 4)
+local_mean <- 3 + .18 * dat$heat_days + .048 * dat$poverty_pct +
+  .31 * dat$impervious_c10 + .20 * dat$impervious_c10_sq + county_baseline
+feedback <- .45
+shock <- .8 * qnorm(u)
+dat <- dat |>
+  mutate(spillover_index = as.numeric(solve(diag(n) - feedback * W, local_mean + shock)))
+```
+
+
+## B2. Same new outcome, three working models
+
+All fits use the same new outcome, predictors, county indicators, W, and observations. Here we intentionally compare SEM and SLM, even though we know the simulation mechanism. In real research that mechanism would be a substantive hypothesis.
+
+```{r}
+#| label: spillover-fits
+# Also reset here so this chunk works when run interactively after an older setup.
+options(contrasts = c(unordered = "contr.treatment", ordered = "contr.poly"))
+lag_formula <- spillover_index ~ heat_days + poverty_pct +
+  impervious_c10 + impervious_c10_sq + county_id
+ols_b <- lm(lag_formula, data = dat)
+error_b <- spatialreg::errorsarlm(lag_formula, data = dat, listw = listw, method = "eigen")
+lag_b <- spatialreg::lagsarlm(lag_formula, data = dat, listw = listw, method = "eigen")
+
+AIC(ols_b, error_b, lag_b)
+summary(lag_b)
+```
+
+A lower AIC indicates a better fit–complexity balance among these likelihood models for this same outcome. The outcome-feedback fit may be favored here, but do not treat AIC as proof of the real mechanism. Do not compare this table with Part A's GM model or with a different response. A spatially lagged outcome is endogenous: `lm(y ~ neighbors_y + x)` is not an appropriate substitute for `lagsarlm()`.
+
+## B3. The heat coefficient needs an impacts interpretation
+
+```{r}
+#| label: impacts
+imp <- spatialreg::impacts(lag_b, listw = listw)
+# Only heat is displayed; continuous predictors avoid factor-impact interpretation here.
+# In the simple lag model, an exact multiplier gives the same impact calculation.
+S_hat <- solve(diag(n) - lag_b$rho * W)
+beta_heat <- unname(coef(lag_b)["heat_days"])
+heat_impacts <- tibble(
+  quantity = c("OLS slope (misses outcome feedback)", "SLM structural heat coefficient",
+               "SLM average direct impact", "SLM average indirect impact", "SLM average total impact"),
+  estimate = c(unname(coef(ols_b)["heat_days"]), beta_heat,
+               beta_heat * mean(diag(S_hat)),
+               beta_heat * (mean(rowSums(S_hat)) - mean(diag(S_hat))),
+               beta_heat * mean(rowSums(S_hat))))
+heat_impacts
+# Compare with the standard package's named heat outputs:
+imp
+```
+
+The package also prints impacts for the other regressors; focus on `heat_days`. The supplied matrix arithmetic simply exposes how it computes the heat impacts. A **direct impact** averages the response in the tract whose heat changes, including feedback to it. An **indirect impact** averages the sum of responses in other tracts from that one-tract change. The **total impact** is their sum. For this simple row-standardized lag model, the average total also equals the average response when heat rises by one day everywhere. These impacts are derivatives per heat day in index units, not automatically causal estimates.
+
+**Simulation truth:** structural coefficient .18; average total impact `.18 / (1 - .45)` ≈ **.327 index units per heat day**. The direct impact differs from .18 because feedback returns to the originating tract. An OLS slope and the SLM structural coefficient do not have interchangeable meanings. The point-impact table is not an uncertainty analysis; intervals require propagating uncertainty in both the heat coefficient and the feedback parameter.
+
+```{r}
+#| label: impact-uncertainty
+#| eval: false
+# Optional after class: simulate impact uncertainty from the fitted covariance.
+# Simulations use every model parameter; inspect warnings, especially with many factors.
+set.seed(531)
+imp_uncertainty <- spatialreg::impacts(lag_b, listw = listw, R = 500)
+summary(imp_uncertainty, zstats = TRUE, short = TRUE)
+```
+
+```{r}
+#| label: lag-residual-check
+map_values(residuals(lag_b), "New feedback outcome: fitted SLM innovations")
+tibble(quantity = c("New-outcome OLS residual", "SLM innovation"),
+       descriptive_I = c(moran_I(residuals(ols_b), W), moran_I(residuals(lag_b), W)))
+```
+
+Here `lagsarlm()` residuals subtract both predictors and the fitted neighboring-outcome term. They are not the original health-model residuals. Continue inspecting influential observations, functional form, variance assumptions, W, and substantive identification rather than stopping at a mixed map.
+
+
+**Takeaway:** mean differences across places (first order) and dependence between places (second order) are different questions. SEM mainly extends the covariance structure under exogeneity. SLM adds an outcome-feedback system that affects both mean and covariance. Neither model automatically removes unmeasured confounding.
+
+## References
+
+- [Earlier class lab](https://geog531.netlify.app/lectures/13_geog531_sc_heat_lab/geog531_sc_heat_ols_to_spatial)
+- [sphet documentation](https://cran.r-universe.dev/sphet/doc/manual.html): heteroskedastic generalized-moments error estimation and returned coefficient/covariance fields.
+- [spatialreg estimation](https://r-spatial.github.io/spatialreg/reference/ML_models.html) and [impacts](https://r-spatial.github.io/spatialreg/reference/impacts.html).

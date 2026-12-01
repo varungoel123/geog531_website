@@ -1,0 +1,372 @@
+---
+title: "Introduction to Spatial Regression"
+subtitle: "GEOG 531: Quantitative Methods in Geographic Research"
+author: "Varun Goel"
+date: "2026-12-01"
+date-format: "MMMM D, YYYY"
+format:
+  revealjs:
+    theme: simple
+    css: slides.css
+    slide-number: c/t
+    transition: fade
+    center: false
+    scrollable: true
+    width: 1280
+    height: 800
+    embed-resources: true
+    preview-links: false
+    controls: true
+    code-copy: true
+---
+
+## Our heat–health question continues
+
+**Do more extreme-heat days predict worse average physical health?**
+
+![](assets/dag_county.png){fig-align="center"}
+
+Today: what changes when nearby tracts still share unexplained variation?
+
+::: notes
+1 minute. Students ended the previous class at residual maps. Use the original continuous outcome, not the later interaction variant. There are 736 invented tracts in 46 invented county groups. The grid is schematic, not real South Carolina geography. This expanded edition provides about 45–55 minutes of material. See SLIDE_SELECTION.md for a shorter route.
+:::
+
+## Shared drivers and interactions can both create clusters
+
+![](assets/pattern_process.png){width="94%"}
+
+Which explanation fits our heat–health question? What additional evidence would distinguish them?
+
+::: notes
+Original redrawn visual inspired by the PDF’s pattern/process distinction. A shared weather pattern or shared poverty context can create similarity without direct interactions among outcomes. Interactions can also create similarity. Observational maps generally do not separate these mechanisms.
+:::
+
+## First-order intuition: an external driver changes the mean
+
+- Outcomes differ across places because drivers differ across places
+
+- Examples: population affects expected event counts; poverty and built environment affect expected health.
+
+- In our lab, poverty, curved impervious cover, and county baselines explain part of the geographic pattern.
+
+::: notes
+Adapted from PDF slide 10. In spatial statistics, first order refers formally to the mean. The extrinsic-driver language is useful process intuition. A geographically patterned measured covariate can explain a mean trend. An omitted mean trend can look like residual dependence. First order does not mean only a linear term.
+:::
+
+## Second-order intuition: places do not vary independently
+
+- After accounting for expected outcomes, nearby places may still **vary together**.
+
+- Examples: shared unmeasured shocks, disease transmission, or connected service demand.
+
+- Dependence can reflect interaction, but **direct effect is not the only explanation**.
+
+::: notes
+Adapted from PDF slide 11 with a clarification. Formally, second order concerns covariance. An intrinsic-interaction process is one mechanism, but spatially correlated disturbances can also arise from a shared unmeasured process. Distinguish stochastic dependence from a claim that one observed outcome causes another.
+:::
+
+## Two questions about spatial variation
+
+| Question | Spatial-statistics term | Heat–health example |
+|:---|:---|:---|
+| Why does the expected outcome differ across places? | **First-order: the mean** | Poverty, built environment, county baseline |
+| After accounting for the mean, do places vary together? | **Second-order: dependence/covariance** | Nearby tracts share health-service disruptions |
+
+A good mean (think OLS) model can still leave dependent errors.
+
+::: notes
+2 minutes. “First order” and “second order” here refer to mean and covariance, not first and second rings of neighbors, and not linear versus quadratic terms. A quadratic predictor is still part of the mean. Scale and conditioning matter: an omitted spatially patterned mean predictor can look like residual dependence. Do not teach OLS=first order and all spatial models=second order as mutually exclusive categories.
+:::
+
+## County fixed effects changed the comparison
+
+- **Each county gets its own baseline health level.**
+
+- The heat slope now uses differences among tracts within the same county, conditional on the other predictors.
+
+- But adjacent tracts can share an unmeasured shock, including across a county border.
+
+::: notes
+2 minutes. FE can absorb additive county-constant context. They cannot represent every neighborhood-level process. Within-county variation remains essential. A random intercept is another model with other assumptions, not a synonym for county FE. FE and a spatial covariance model can be used together.
+:::
+
+## What can go wrong with ordinary OLS in this case?
+
+- Can there be bias in the coefficient?
+
+- Can standard erros be wrong?
+
+## What can go wrong with ordinary OLS in this case?
+
+- **Shared residual variation can make independent-error intervals misleading.**
+
+- If the mean is correct and errors are exogenous, spatial correlation alone need not bias the OLS slope. It can reduce efficiency and invalidate ordinary standard errors.
+
+- If a spatially patterned confounder or an outcome spillover is omitted, the slope can also be biased.
+
+::: notes
+2 minutes. Avoid saying all spatial autocorrelation biases coefficients or always makes SEs smaller. Direction of SE error depends on the design. HC3 handles unequal variances under independence, not general spatial correlation. Clustered uncertainty requires defensible clusters and adequate independent groups; adjacent counties can remain dependent.
+:::
+
+## Our earlier estimates already changed
+
+![](assets/ols_comparison.png){width="92%"}
+
+HC3 changes uncertainty. County effects change the estimate.
+
+::: notes
+2 minutes. Static intervals are approximate 95% intervals from independent Python checks, displayed as estimate ±1.96 SE; runtime R uses t-based intervals for OLS. The plotted difference from truth in one sample is estimation error. County-FE estimate=.162, ordinary SE=.0113, HC3=.0155. The true total effect .18 is available only because we simulated. Do not select a model by closeness to truth in real research.
+:::
+
+## Next step: What the residual maps left us with
+
+![](assets/residuals.png){width="94%"}
+
+- You can use **Global Moran's I** on the residuals/errors
+
+- County effects reduced the pattern. Nearby residuals still resemble one another.
+
+::: notes
+2 minutes. Red = observed health days above predictions. Blue = below predictions. Both panels use the same scale. Borders are invented counties. Ask whether within-county and across-border patterns remain. A map suggests a question, not a formal proof of dependence. Values independently checked on the earlier lab's clean data: I=.483 before FE, .232 after FE. These are descriptive I values, not p-values.
+:::
+
+## Important Decision: How do we decide neighbors?
+
+| Connection                          | Possible weights choice            |
+|:------------------------------------|:-----------------------------------|
+| Shared borders                      | Rook or queen contiguity           |
+| Exposure that weakens with distance | Distance-based weights             |
+| Travel and shared services          | Transport or service-network links |
+
+**Sensitivity analysis:** does a plausible alternative weight change the substantive conclusion?
+
+::: notes
+Adapted from PDF slide 23. Rook shares a side, queen includes corners. Distance thresholds need justification and island handling. Row standardization changes the interpretation to a weighted neighbor average. Do not choose W solely for the smallest p-value. Data and weights must remain aligned after exclusions.
+:::
+
+## A residual cluster prompts investigation
+
+- **First revisit your base model:** missing predictors, wrong functional form, measurement problems, or inadequate adjustment.
+
+- **Then consider the source of remaining dependence:**
+
+  - connected shocks (shared confounder?) or outcome feedback?
+
+- **Choose potential spatial model**
+
+  - Spatial error vs Spatial Lag
+
+::: notes
+Adapted from PDF slide 5. Spatial filtering and spatially varying coefficients are other approaches, but keep today’s fitted models to SEM and SLM. A higher Moran-test p-value is not a model-selection objective or evidence that the DAG is correct.
+:::
+
+## Think about your final project question (10 mins)
+
+- Are there any unobserved/missing confounders in my causal diagram
+
+  - If so, are they potentially spatially patterned
+
+- Are there other potential reasons why my errors may be correlated
+
+- Is my exposure variable operating beyond the scale of my observation?
+
+- Is my outcome linked to neighboring outcomes?
+
+## Spatial error model: places share unmeasured shocks
+
+- **OLS:** health = predictors + error
+
+- **Spatial error (SEM):** health = predictors + a spatially connected error
+
+- Example: adjacent tracts share an unmeasured service interruption or air-quality shock
+
+- We model dependence in unexplained variation while retaining the other parts of your regular model
+
+::: notes
+2 minutes. Optional board notation: y=Xβ+u; u=λWu+ε. No derivation. The spatial error model is the clearest second-order extension when E(u\|X)=0. It does not make omitted confounding disappear. The original simulation deliberately generates such a spatial error process and heteroskedastic innovations. Use sphet het=TRUE in demo to preserve that feature.
+:::
+
+## Spatial error links the disturbances/errors
+
+![](assets/error_process.png){width="94%"}
+
+The health outcomes resemble one another because their **unexplained disturbances are connected**.
+
+::: notes
+Redrawn and simplified from the idea in PDF slide 18. Dashed double arrow denotes correlation, not a directed causal path between health outcomes. Under a correctly specified mean and E(u\|X)=0, spatial error correlation need not bias OLS, but ordinary independent-error SEs are wrong and OLS can lose efficiency. Missing a confounder is a different problem.
+:::
+
+## Spatial error: one extra equation
+
+::: equation
+y = Xβ + u<br>u = λWu + ε
+:::
+
+- **Xβ:** our adjusted mean, including county effects.
+
+- **Wu:** neighboring disturbances. **λ:** their modeled spatial dependence.
+
+- **ε:** new residuals after accounting for that dependence.
+
+::: notes
+Adapted from PDF slides 16–19, using consistent SEM notation. The spatially autoregressive term acts on u, the disturbance itself. It is not simply a directly observed omitted-variable column. The sphet package calls this error parameter rho, whereas these conceptual slides use lambda; identify by role. Equal-variance ML is not required: Part A uses heteroskedastic GM because the original errors have unequal innovation variance.
+:::
+
+## Spatial lag: outcomes enter a connected system
+
+- **Spatial lag (SLM):** health = predictors + **neighboring health** + new error
+
+- A substantively plausible example: care demand in one tract strains shared services, affecting health in connected tracts and feeding back.
+
+- This is an assumed feedback mechanism to investigate. Similar-looking maps alone cannot establish it.
+
+::: notes
+2 minutes. Optional notation: y=ρWy+Xβ+ε. Wy is endogenous because neighboring outcomes respond together. Do not put lag.listw(listw,y) into an ordinary lm() and call it spatial regression. The cross-sectional lag is not a time lag. Contagion is an intuitive example for infectious disease, but poor-health days do not biologically transmit. The care-network example is a hypothesis and rook adjacency may be a crude representation.
+:::
+
+## Spatial lag links the outcomes
+
+![](assets/lag_process.png){width="94%"}
+
+A change in one place can affect other places and **feed back to its origin**.
+
+::: notes
+Redrawn conceptual comparison inspired by PDF slide 14. This diagram depicts a simultaneous system with reciprocal links, not a DAG. A time-indexed DAG or a structural equilibrium model is needed to formalize causal identification. Mere neighboring similarity is insufficient evidence. In our health example, shared service demand is a hypothetical mechanism, not a demonstrated causal pathway.
+:::
+
+## Spatial lag adds a neighbor-outcome term
+
+::: equation
+y = Xβ + ρWy + ε
+:::
+
+- **Wy:** a weighted average of neighboring outcomes.
+
+- **ρ:** the modeled feedback strength through those connections.
+
+- **Caveat:** Because outcomes respond together, adding `Wy` to ordinary `lm()` is not an adequate estimator.
+
+::: notes
+Adapted from PDF slides 12–15. Use maximum likelihood or another appropriate spatial estimator rather than treating Wy as exogenous. Rho is not the heat effect or a percentage. Interpretation of beta requires impacts due to feedback. The model affects both the reduced-form mean and covariance, so avoid a one-to-one first-order/SEM, second-order/SLM classification.
+:::
+
+::: notes
+2 minutes. Exact mathematical illustration with spatial multiplier .45 and unit local input, not an estimated model or actual health change. The small response in distant tracts may be hard to see on a common color scale. Spatial lag changes both the reduced-form mean and covariance. This is why the SLM cannot be labeled “first order only.”
+:::
+
+## Demo
+
+**A. Original health outcome:** what happens when we still have spatially correlated errors?
+
+**B. Explicit spillover experiment:** what happens when the outcome really responds to neighboring outcomes?
+
+## How the interpretations differ
+
+|   | Spatial error | Spatial lag |
+|:---|:---|:---|
+| What connects places? | Shared error | Outcomes through feedback |
+| Heat coefficient | Conditional mean slope under the model | Structural coefficient; interpret through impacts |
+| Spatial parameter | Strength of modeled error dependence | Strength of modeled outcome feedback |
+
+**Neither spatial parameter is the causal effect of heat.**
+
+::: notes
+2 minutes. Greek-letter naming differs between packages. Avoid interpreting lambda or rho as a percentage. SEM error dependence can transmit shocks without implying exposure effects spill over to neighbors. Mean and covariance decomposition is conditional on model assumptions. County effects can remain in either model.
+:::
+
+## Spatial models return familiar output, with new meanings
+
+You still see coefficients, standard errors, and intervals.
+
+For **SEM**, interpret the heat slope conditional on the mean model and exogeneity.
+
+For **SLM**, report heat **direct, indirect, and total impacts**.
+
+The spatial parameter and any pseudo-R² need their own interpretation.
+
+::: notes
+Adapted from PDF slides 15 and 19. Do not compare pseudo-R² mechanically with OLS R². The target is a scientifically defensible model and inference, not necessarily higher explained variance or more significance. AIC is appropriate only for comparable full-likelihood fits to the same outcome and rows, not the Part A GM fit.
+:::
+
+## A residual cluster has several possible explanations
+
+| Candidate explanation | Next question |
+|:---|:---|
+| Missing mean structure | Did we omit a confounder, curve, or county context? |
+| Correlated unmeasured shocks | Is a spatial-error model plausible? |
+| Outcome feedback | Is a spatial-lag mechanism plausible? |
+
+AIC can compare eligible likelihood fits to the same response and rows. It cannot establish which process is causal.
+
+::: notes
+2 minutes. We will not choose a model solely from a significant Moran's I or an LM-test flowchart. The original robust SEM is a generalized-moments fit, so do not compare its AIC with ML lag fits. Testing both models against the same data can be useful, but cannot remove observational equivalence or omitted confounding. Keep inference assumptions and substantive mechanism together.
+:::
+
+## LM tests: useful evidence, with assumptions
+
+| Older label | Current `spdep` label | What it screens for |
+|:---|:---|:---|
+| LM error | `RSerr` | Spatial error dependence |
+| LM lag | `RSlag` | A missing outcome-lag term |
+| Robust LM error / lag | `adjRSerr` / `adjRSlag` | One form allowing for the competing form |
+
+“Robust” here does **not** mean general protection against heteroskedasticity.
+
+::: notes
+Adapted from PDF slides 20–22, updated to the documented R names. The old “robust” LM tests adjust for the competing spatial alternative. They are not generic heteroskedasticity-robust tests. Both small p-values can reflect mixed dependence or another misspecification; do not pick whichever p-value is smaller. Standard theory presumes a suitable mean model and disturbance assumptions. In Part A we avoid a naive diagnostic flowchart because heteroskedasticity was built into the process. See spdep lm.RStests documentation.
+:::
+
+## LM tests: How do we choose which model to use
+
+![](assets/spatial_reg_workflow.png){fig-align="center"}
+
+## A defensible route from residuals to a model
+
+1.  **Question and theory:** what could connect these places?
+2.  **Mean specification:** revisit the DAG, coding, curves, and county context.
+3.  **Weights and diagnostics:** define W and examine remaining dependence.
+4.  **Candidate model:** fit SEM or SLM with appropriate variance assumptions.
+5.  **Interpret and recheck:** inspect innovations, impacts where needed, and sensitivity.
+
+Ambiguous evidence is a reason to discuss uncertainty.
+
+::: notes
+This replaces the rigid decision flowchart on PDF slide 22. Explain why the “both significant, pick the lower p” shortcut is unreliable. Model choice uses substantive process, assumptions, diagnostic evidence, and eligible model comparisons together. No statistical test selects a causal mechanism without identification assumptions.
+:::
+
+## What counts as a useful improvement?
+
+The specification matches the proposed process.
+
+The exposure estimate and uncertainty have a clear interpretation.
+
+Model-specific residual checks reveal fewer unexplained patterns.
+
+For SEM, inspect **filtered innovations**. Raw spatial disturbances can still cluster by design.
+
+::: notes
+2 minutes. More significance, a smaller SE, or a prettier map alone is insufficient. Spatial models still need appropriate mean form, W, variance assumptions, and exogeneity. Spatial GLMs need different estimators; today is continuous-outcome spatial regression only. Post-fit I values are descriptive; fitted parameters affect their distribution.
+:::
+
+::: notes
+1 minute. Part A preserves the original lab. Part B is a new continuous health-burden index, not a redefinition of original poor-health days. The second process has homogeneous independent innovations, so spatialreg maximum-likelihood lag/error fits are appropriate working models there. No original data are changed to make a model win.
+:::
+
+## Sources and teaching credits {.small}
+
+[Earlier GEOG 531 heat–health lab](https://geog531.netlify.app/lectures/13_geog531_sc_heat_lab/geog531_sc_heat_ols_to_spatial)
+
+[spdep: RS/LM diagnostics](https://r-spatial.github.io/spdep/reference/lm.RStests.html)
+
+[sphet: spatial models with heteroskedastic innovations](https://cran.r-universe.dev/sphet/doc/manual.html)
+
+[spatialreg: spatial lag/error estimation](https://r-spatial.github.io/spatialreg/reference/ML_models.html)
+
+[spatialreg: direct, indirect, and total impacts](https://r-spatial.github.io/spatialreg/reference/impacts.html)
+
+[Spatial statistics: first- and second-order variation](https://assets.cambridge.org/97805211/43509/excerpt/9780521143509_excerpt.pdf)
+
+::: notes
+Reference slide, no additional lecture time. All plots here use simulated data or explicitly illustrative mathematical quantities. Open 02_spatial_regression_demo.qmd for the live exercise.
+:::
