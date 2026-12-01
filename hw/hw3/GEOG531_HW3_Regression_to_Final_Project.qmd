@@ -1,0 +1,373 @@
+---
+title: "GEOG 531 · Homework 3"
+subtitle: "From your causal diagram to regression results"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+    code-fold: false
+execute:
+  eval: false
+  warning: true
+  message: false
+---
+
+**Total: 150 points · Use your final-project data · Build on HW2**
+
+## Purpose and submission
+
+In HW2 you developed a causal diagram and a research question. In this homework, you will translate that reasoning into regression models, evaluate those models, and interpret your findings. Part of this report can directly be integrated into your final project's methods and results. The goal is a defensible analysis with a clear record of decisions—not a statistically significant exposure coefficient or a model that passes every diagnostic.
+
+Submit **one Quarto source file (`.qmd`) and its rendered HTML report**, with code, selected output, figures, and explanations together. You are welcome to build on this quarto file and submit too.
+
+This is an individual analysis of your project data. You may use AI to explain errors, adapt code, or explore options. You remain responsible for verifying the code, understanding each decision, and checking numerical interpretations.
+
+## Grading at a glance
+
+| Component                                              |  Points |
+|:-------------------------------------------------------|--------:|
+| 1\. Research question, data, and model family          |      15 |
+| 2\. DAG, variable definitions, and adjustment strategy |      20 |
+| 3\. Directional hypothesis                             |      10 |
+| 4\. Crude regression and initial checks                |      15 |
+| 5\. Adjusted regression, diagnostics, and decision log |      35 |
+| 6\. Effect modification and interactions               |      15 |
+| 7\. Final results and interpretation                   |      20 |
+| 8\. Limitations and causal interpretation              |      10 |
+| 9\. Residual map and geographic interpretation         |      10 |
+| **Total**                                              | **150** |
+
+Across sections, credit depends on showing evidence, explaining what it means, and connecting decisions to the question. A justified decision to retain a model term or report an unresolved problem can earn full credit. Code without interpretation is incomplete.
+
+## 1. Research question, data, and model family — 15 points
+
+State your main exposure–outcome question, unit of analysis, geographic setting, time period, and data source. Report the sample size, missingness in analysis variables, and how you handled missing values. Explain any exclusions or transformations. Distinguish individual observations from area averages or totals; identify repeated observations within people, places, or times.
+
+Choose your starting family based on **what the outcome measures**, rather than the predictor's type:
+
+| Outcome | Starting model | What you model |
+|:-----------------------|:-----------------------|:-----------------------|
+| Continuous measurement or area mean | OLS linear regression | Expected outcome |
+| Binary event, coded 0/1 | Logistic regression | Probability of the event through its log-odds |
+| Nonnegative integer event count | Poisson regression | Expected count; an offset permits rate comparisons |
+
+For logistic regression, explicitly define which event is coded 1. For counts, specify the counting period and whether events can recur. If populations or observation times differ, identify the denominator and justify an offset such as `log(person_years)`. For otherwise similar units, that offset assumes expected counts scale proportionally with person-years. It is not an estimated confounder coefficient. Put the **count**, not a precomputed rate, on the left of a standard Poisson model.
+
+If your outcome does not fit these choices—for example, a percentage with different denominators, time to an event, or a complex-survey estimate—explain the mismatch and discuss the appropriate approach with the instructor. Do not force it into a family solely to follow this handout.
+
+## 2. DAG, variables, and adjustment strategy — 20 points
+
+Reproduce your HW2 DAG and identify the exposure, outcome, and proposed confounders, mediators, and moderators. Revise the diagram if your understanding changed, explaining why. A variable can have more than one role: poverty, for example, could both confound and modify an association. A DAG describes causal relationships; an interaction specifies effect modification on a particular model scale.
+
+Create a variable-definition table:
+
+| Variable | Concept and role | Actual measure and timing | Units or categories/reference | Coding or transformation |
+|:--------------|:--------------|:--------------|:--------------|:--------------|
+| Your exposure | Exposure | Source and measurement period | Meaning of one unit | Any rescaling |
+| Your outcome | Outcome | Source and measurement period | Outcome scale or definition of 1 | Any recoding |
+| Each candidate covariate | Confounder, mediator, moderator, or other | Include whether measured before exposure | Units and reference category | Final coding |
+
+State your adjustment set. Explain which variables you intentionally exclude. If the diagram requires an unmeasured confounder, identify it and acknowledge that your measured model cannot fully implement the desired adjustment. Also feel free to measure any confusion or issue you might have with your DAGs
+
+## 3. Directional hypothesis — 10 points
+
+Before interpreting your regression output, state the expected direction of the exposure coefficient and explain the mechanism using substantive reasoning or a relevant source. For OLS, does the expected outcome increase or decrease? For logistic regression, do you expect an odds ratio above or below 1? For Poisson, do you expect a rate ratio above or below 1? Define a meaningful exposure increment. If you expect a threshold, curve, or effect modification, describe it before testing it. A null result or an unexpected direction does not cost points when interpreted thoughtfully.
+
+## 4. Crude regression and initial checks — 15 points
+
+Describe and plot your exposure and outcome. Check missing values, impossible values, category counts, and exposure range. Fit a crude model containing the exposure and, for count-rate models, the necessary offset. Report its exposure estimate and 95% confidence interval on the appropriate scale. A categorical exposure requires comparisons with a stated reference category.
+
+Use a suitable plot to examine the crude relationship and residuals. OLS curvature can suggest an inadequate straight-line specification; logistic probabilities and Poisson expected counts can be curved even with a linear term on the link scale. Sparse binary outcome/category combinations and all-zero count groups deserve attention. Check GLM warnings and convergence. These initial checks do not establish the correct adjusted functional form: confounding can change the apparent crude relationship.
+
+## 5. Adjusted regression and diagnostics — 35 points
+
+Add the confounders from your adjustment strategy. Use the [**same number of observations**]{.underline} for the principal crude–adjusted comparison so coefficient differences are not simply due to different rows. Report any loss of observations and explain missing-data limitations. A complete-case sample is a transparent starting point, not a guarantee against selection bias.
+
+Use the following as a **guiding checklist, not a set of pass/fail gates**. Every student should address each relevant row, but only run the diagnostics applicable to your model. “Not applicable” needs a short explanation. Use an informative visual or a suitable numerical check, interpret the finding, and explain your response. Do not run every possible test or keep revising until a desired p-value appears.
+
+| Check | What to examine | How to respond thoughtfully |
+|:-----------------------|:-----------------------|:-----------------------|
+| Functional form: all families | Residuals against fitted values and each continuous predictor; use smoothers. For GLMs, linearity applies to log-odds/log expected counts, not response-scale curves. | Consider a justified transformation, quadratic term, or other supported shape. Recheck the adjusted model. |
+| Collinearity: adjusted models | `car::vif()`; identify redundant measurements and explain factor/GVIF output if relevant. | Investigate overlap; retain causally necessary variables. Do not automatically drop a confounder because VIF is high. |
+| Unusual/influential observations: all | Residuals, leverage, and Cook's distance; verify suspicious values. | Correct verified errors. For valid influential records, assess sensitivity and report it; do not delete the top-ranked records automatically. |
+| Dependence: all | Study design and visual residual patterns by time, group, or observation order when meaningful; map residuals in Section 9. | State whether repeated, clustered, temporal, or spatial observations challenge ordinary uncertainty estimates. Visual absence of a pattern does not prove independence. |
+| Unequal error variance: OLS | Residual-versus-fitted plot; look for changing spread. | Report HC3 robust standard errors and 95% intervals, and compare with ordinary intervals. HC3 is an uncertainty adjustment, not a diagnostic test or a change to coefficients. |
+| Error distribution: OLS | Q–Q plot of residuals; inspect tails and influential points. | Explain implications for ordinary small-sample inference. The outcome and predictors need not be normal. Do not transform automatically to make a Q–Q plot straight. |
+| Coding, convergence, separation: logistic | Confirm 0/1 coding, event counts, sparse cells, warnings, large coefficients/SEs, and convergence. | Check errors and unnecessary complexity; discuss a separation-aware estimator if needed. `converged = TRUE` alone does not rule out separation. |
+| Probability agreement: logistic | Compare observed event proportions with mean predicted probabilities in groups (a simple calibration plot). | Look for systematic over/underprediction. Same-data agreement is descriptive and can be optimistic. Normal residuals are not required. |
+| Count validity and dispersion: Poisson | Nonnegative integers, positive offset denominators, Pearson dispersion ratio, residual patterns, observed versus predicted zeros. | Values substantially above 1 suggest extra variation after adjustment. Inspect mean specification and dependence; if needed, report robust Poisson inference. A ratio near 1 does not prove all assumptions. |
+
+**Model-specific expectations.** For OLS, include residual-versus-fitted and predictor plots, VIF, a Q–Q plot, an influence check, and ordinary versus HC3 inference. For logistic, include coding/sparse-cell and convergence checks, residual plots, VIF, an influence check, and a simple observed-versus-predicted probability check. For Poisson, include count/offset validation, convergence, residual plots, VIF, influence, a Pearson ratio, and observed versus predicted zeros. Do not test logistic or Poisson residuals for normality or apply the OLS equal-variance rule to their raw residuals.
+
+**When Poisson is overdispersed:** robust Poisson retains the fitted coefficients and expected counts while using sandwich standard errors. It can improve large-sample uncertainty estimates when the mean model is appropriate and observations are independent. It does not produce a new count distribution or repair poor predictions, omitted confounding, or dependence. Quasi-Poisson or negative binomial are acceptable alternatives if you explain the choice and its implications. These are distinct approaches, not interchangeable names. Negative binomial can change coefficient estimates; quasi-Poisson does not support ordinary AIC comparisons. You are not required to fit all three approaches.
+
+**Keep a decision log** with at least three substantive entries. For example:
+
+| Concern and evidence | Choice and reasoning | Consequence or remaining uncertainty |
+|:-----------------------|:-----------------------|:-----------------------|
+| Describe your actual finding | State what you changed or retained, and why | Explain what improved or remains unresolved |
+
+End with a model you can reasonably defend, even if some concerns remain. Ordinary HC3 does not handle spatial or within-group dependence; flag that limitation rather than claiming it has been solved. No simulation “truth” or oracle bias calculation is available for your real data. A changing exposure coefficient is not itself proof that adjustment removed bias. In logistic regression, adjusted and crude odds ratios can differ even without confounding.
+
+## 6. Effect modification and interactions — 15 points
+
+Return to your question and identify **one substantively plausible moderator**, including its measurement and timing. State how and why you expect the exposure association to differ across that variable. Check whether the data support the proposed combinations—counts by category, event counts, and continuous exposure ranges within groups are useful.
+
+If the data support it, fit one interaction model, retaining its lower-order terms. Choose the interaction relevant to your project: continuous × continuous, continuous × categorical, or categorical × categorical. You do **not** need all three. Centering a continuous variable at a meaningful value can make main effects easier to interpret. Compare the interaction and additive models on the same rows; AIC is optional for eligible likelihood-based models. A lower AIC ranks the candidates; it does not establish causal validity or prove an interaction absent when the simpler model is favored.
+
+Show a prediction plot or a small table of meaningful contrasts. Explain what you hold constant and whether the profiles resemble observations in your data. For logistic and Poisson models, interpret interactions on a named scale; a log-odds or log-rate interaction is not an additive difference in probabilities or rates. Do not infer an interaction merely because one group's coefficient is significant and another's is not.
+
+If no defensible moderator is available or the required combinations are too sparse, do not force an interaction. Show the support problem or explain the substantive reason, write the proposed formula, and describe how you would interpret it with adequate data. A well-supported decision can earn full credit.
+
+## 7. Final results and interpretation — 20 points
+
+Present a compact table of the crude, adjusted, and final model exposure estimates, with 95% confidence intervals and sample sizes. Use the appropriate uncertainty estimates and label them (ordinary, HC3, robust Poisson, or another justified method). With interactions or nonlinear exposure terms, there may be no single overall exposure coefficient: present meaningful group-specific estimates or prediction contrasts instead. Use the full covariance matrix for uncertainty in combined coefficients; do not add standard errors or multiply interval endpoints.
+
+Write a results paragraph answering your research question. Define the exposure increment, outcome units, reference groups, and variables held constant. State how adjustment changed the estimate without treating that change as proof of confounding removal. Distinguish:
+
+- **OLS:** outcome-unit difference in the expected outcome.
+- **Logistic:** odds ratio, not a risk ratio or percentage-point probability change. Predicted probabilities can aid interpretation.
+- **Poisson:** count ratio if no offset; rate ratio with a justified exposure offset. An IRR of 1.20 means a 20% higher rate, not 20 extra events.
+
+Discuss size and uncertainty, not only statistical significance. If the interval includes the null, do not conclude that the effect is exactly zero. With an interaction, state which group/value a main exposure coefficient represents.
+
+*Grading: clear table and uncertainty, 7; correct numerical interpretation, 8; substantive answer, 5.*
+
+## 8. Limitations and causal interpretation — 10 points
+
+Explain at least **three project-specific limitations**, including a reason your result may not be a causal estimate. Possibilities include unmeasured or poorly measured confounding, ambiguous timing/reverse causation, selection or missing data, inadequate overlap, ecological inference, and dependence. Link each limitation to your data or design, and explain how it might affect interpretation; it is acceptable to say the direction of bias is unknown. Explain why good diagnostics, a small p-value, or lower AIC cannot verify your DAG or establish causality.
+
+Identify the most important next step for the final project. Do not claim you have empirically tested “no unmeasured confounding.”
+
+## 9. Residual map and geographic interpretation — 10 points
+
+Map residuals from your **chosen final model** using the correct geographic identifier. For OLS, raw residuals are acceptable; for logistic, Poisson, or negative binomial, use Pearson residuals and label them. Join by a stable ID rather than row position, verify that no analyzed records are lost or duplicated, and show excluded areas distinctly. If units repeat over time, map a clearly specified time slice; if you aggregate residuals for display, define the aggregation and explain the information lost. Use a point map if your data have point coordinates instead of polygons. If location data are unavailable, document the barrier and the geographic data needed; do not fabricate coordinates.
+
+Use a diverging color scale centered at zero, a descriptive title, legend, and geographic context. Positive residuals mean outcomes above predictions; negative residuals mean outcomes below predictions. Describe whether neighboring places tend to have similar residuals, whether broad clusters appear, and what missing processes might explain them. **A residual map displays unexplained outcomes, not a map of exposure effects.** Neither a visually mixed map nor apparent clusters prove the presence or absence of spatial dependence. Formal spatial modeling is not required in this homework; identify whether it deserves attention in your final project.
+
+## Starter code: adapt only what applies
+
+These examples use **placeholder names**. Replace `outcome`, `exposure`, `confounder1`, `confounder2`, `moderator`, and file paths with your actual variables. Use factor coding and reference levels deliberately. The chunks are not executed in this handout; in your submitted report, enable and run your adapted code. You need only the branch for your outcome family. Do not leave placeholder or unused model code in your final report.
+
+### Setup and a common analysis sample
+
+```{r}
+# Install once in the Console, not every time you render:
+# install.packages(c("tidyverse", "broom", "car", "sandwich", "lmtest", "sf"))
+library(tidyverse)
+library(broom)
+
+raw <- read_csv("data/project_data.csv") |>
+  mutate(obs_id = row_number())  # Preserve this ID through every later step.
+
+# Include all variables needed for your main comparisons.
+# Add moderator/time IDs/offset denominator when relevant.
+analysis_vars <- c("outcome", "exposure", "confounder1", "confounder2")
+raw |> summarise(across(all_of(analysis_vars), ~ sum(is.na(.x))))
+dat <- raw |> drop_na(all_of(analysis_vars))
+tibble(original_n = nrow(raw), analysis_n = nrow(dat))
+
+# Example factor coding; use only for a genuinely categorical variable:
+# dat <- dat |> mutate(confounder2 = relevel(factor(confounder2), ref = "Reference"))
+```
+
+Complete-case analysis is illustrated for transparency, not prescribed for every project. Do not treat missing values as zeros. Check IDs separately and record any additional exclusions before fitting the models. `obs_id` links output to these records; use your geographic ID to join a map.
+
+### Choose one model family
+
+```{r}
+# A. Continuous outcome: OLS
+m_crude <- lm(outcome ~ exposure, data = dat, na.action = na.fail)
+m_adjusted <- lm(outcome ~ exposure + confounder1 + confounder2,
+                 data = dat, na.action = na.fail)
+
+# B. Binary outcome: logistic (use instead of A)
+# stopifnot(all(dat$outcome %in% c(0, 1)))
+# m_crude <- glm(outcome ~ exposure, family = binomial(), data = dat,
+#                na.action = na.fail)
+# m_adjusted <- glm(outcome ~ exposure + confounder1 + confounder2,
+#                   family = binomial(), data = dat, na.action = na.fail)
+
+# C. Event count with an exposure denominator: Poisson (use instead of A/B)
+# Include person_years in analysis_vars above and inspect any exclusions.
+# stopifnot(all(dat$outcome >= 0), all(dat$outcome == floor(dat$outcome)),
+#           all(dat$person_years > 0), all(is.finite(dat$person_years)))
+# m_crude <- glm(outcome ~ exposure + offset(log(person_years)),
+#                family = poisson(), data = dat, na.action = na.fail)
+# m_adjusted <- glm(outcome ~ exposure + confounder1 + confounder2 +
+#                     offset(log(person_years)),
+#                   family = poisson(), data = dat, na.action = na.fail)
+# For counts over genuinely comparable exposure, an offset may be unnecessary.
+
+broom::tidy(m_adjusted, conf.int = TRUE)
+# For logistic or Poisson, exponentiate coefficients and confidence limits:
+# broom::tidy(m_adjusted, conf.int = TRUE, exponentiate = TRUE)
+```
+
+### Plots, VIF, and influence
+
+```{r}
+# Retain each original analysis row alongside its fitted value and residual.
+# Appropriate for the lm/glm branches above, with no omitted rows:
+diag <- dat |>
+  mutate(.fitted = fitted(m_adjusted),
+         .resid = residuals(m_adjusted, type = "pearson"),
+         .hat = hatvalues(m_adjusted),
+         .cooksd = cooks.distance(m_adjusted))
+
+diag |>
+  ggplot(aes(.fitted, .resid)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "loess", se = TRUE) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(x = "Fitted outcome mean", y = "Pearson residual")
+
+# Repeat for each CONTINUOUS predictor; no expectation of a normal GLM cloud:
+diag |>
+  ggplot(aes(exposure, .resid)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "loess", se = TRUE) +
+  geom_hline(yintercept = 0, linetype = "dashed")
+
+car::vif(m_adjusted)  # Requires multiple model terms; use before adding interactions.
+diag |>
+  select(obs_id, outcome, exposure, .fitted, .resid, .hat, .cooksd) |>
+  slice_max(.cooksd, n = 5, with_ties = FALSE)
+```
+
+Ordinary VIF values near 1 suggest little redundancy; 5 or 10 are rough investigation flags, not deletion rules. With multilevel factors, `car::vif()` reports GVIF and `GVIF^(1/(2*Df))`; do not apply ordinary VIF cutoffs directly to the latter. Polynomial and interaction terms can create expected collinearity. Do not remove their lower-order terms mechanically to reduce VIF.
+
+### OLS only: Q–Q plot and HC3 uncertainty
+
+```{r}
+# Run only for your OLS branch.
+tibble(residual = residuals(m_adjusted)) |>
+  ggplot(aes(sample = residual)) +
+  stat_qq() + stat_qq_line() + labs(title = "OLS residual Q–Q plot")
+
+# Ordinary inference:
+broom::tidy(m_adjusted, conf.int = TRUE)
+# HC3 inference, leaving coefficients unchanged:
+V_hc3 <- sandwich::vcovHC(m_adjusted, type = "HC3")
+lmtest::coeftest(m_adjusted, vcov. = V_hc3)
+lmtest::coefci(m_adjusted, vcov. = V_hc3, level = 0.95)
+```
+
+### Logistic only: events, convergence, and probability agreement
+
+```{r}
+# Replace categorical_predictor with an actual categorical analysis variable:
+# dat |> count(categorical_predictor, outcome)
+m_adjusted$converged
+broom::tidy(m_adjusted)  # Inspect warnings, coefficient magnitudes, and SEs.
+
+# diag$.fitted must be probabilities from the logistic branch.
+calibration <- diag |>
+  mutate(bin = ntile(.fitted, 5)) |>
+  group_by(bin) |>
+  summarise(n = n(), predicted = mean(.fitted), observed = mean(outcome),
+            .groups = "drop")
+calibration
+calibration |>
+  ggplot(aes(predicted, observed)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  geom_point(aes(size = n)) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  labs(x = "Mean predicted probability", y = "Observed event proportion")
+```
+
+Near the diagonal is reassuring; few events, small groups, or tied predictions limit this display. This is not a formal demonstration of calibration on new data. If separation occurs, document it and consider a method such as Firth logistic regression with guidance; do not interpret enormous ordinary estimates as precise effects.
+
+### Poisson only: dispersion, zeros, and robust inference
+
+```{r}
+m_adjusted$converged
+phi <- sum(residuals(m_adjusted, type = "pearson")^2) /
+  df.residual(m_adjusted)
+tibble(Pearson_ratio = phi,
+       observed_zero_fraction = mean(dat$outcome == 0),
+       predicted_zero_fraction = mean(dpois(0, lambda = fitted(m_adjusted))))
+
+# If extra variation motivates robust Poisson inference:
+V_robust <- sandwich::vcovHC(m_adjusted, type = "HC3")
+lmtest::coeftest(m_adjusted, vcov. = V_robust, df = Inf)
+
+# Large-sample robust 95% intervals, converted to rate/count ratios:
+robust_table <- tibble(term = names(coef(m_adjusted)),
+                       log_estimate = unname(coef(m_adjusted)),
+                       robust_se = sqrt(base::diag(V_robust))) |>
+  mutate(IRR = exp(log_estimate),
+         conf.low = exp(log_estimate - qnorm(0.975) * robust_se),
+         conf.high = exp(log_estimate + qnorm(0.975) * robust_se))
+robust_table
+# Intercept is a baseline mean/rate, not an IRR for a predictor change.
+```
+
+Use this robust table, rather than ordinary `tidy(..., conf.int = TRUE)`, when reporting robust Poisson intervals. The Pearson ratio checks variance **after accounting for predictors and exposure**; a raw variance larger than the raw mean alone does not diagnose overdispersion. Robust SEs do not change Poisson's predicted zero fraction. If observations are dependent, ordinary HC3 is insufficient.
+
+### A justified revision and one interaction
+
+```{r}
+# Use only if supported by your reasoning and diagnostics:
+m_curve <- update(m_adjusted, . ~ . + I(exposure^2))
+
+# Include moderator in the common complete-case sample FIRST.
+# Build additive and interaction fits on identical rows.
+# m_additive <- update(m_adjusted, . ~ . + moderator)
+# m_interaction <- update(m_additive, . ~ . + exposure:moderator)
+# AIC(m_additive, m_interaction)  # Optional; ordinary likelihood-based fits only.
+```
+
+For an interaction plot, construct a small `newdata` table containing every predictor (and offset denominator, if any), vary exposure and moderator, and hold remaining values at explicitly stated, plausible profiles. `predict(model, newdata = profiles, type = "response")` gives expected outcomes/probabilities/counts for GLMs; for OLS use `predict(model, newdata = profiles)`. Divide predicted counts by their denominator to report rates. Use only combinations supported by your data; these profile predictions are not automatically population-average or causal effects.
+
+### Map residuals from the selected final model
+
+```{r}
+# Select deliberately; replace this assignment if you retained another model:
+final_model <- m_adjusted
+# This code assumes final_model uses all and only the rows of dat, in that order.
+# If you changed the sample, use its actual fitting data instead.
+stopifnot(nobs(final_model) == nrow(dat))
+final_diag <- dat |>
+  mutate(residual = residuals(final_model, type = "pearson"))
+
+areas <- sf::st_read("data/study_areas.gpkg", quiet = TRUE) |>
+  mutate(area_id = as.character(area_id))
+residual_by_area <- final_diag |>
+  mutate(area_id = as.character(area_id)) |>
+  select(area_id, residual)
+
+# This example requires one analyzed observation per area.
+# For repeated observations, filter a specified time slice BEFORE these checks.
+stopifnot(!anyNA(areas$area_id), !anyNA(residual_by_area$area_id),
+          !anyDuplicated(areas$area_id), !anyDuplicated(residual_by_area$area_id))
+unmatched <- anti_join(residual_by_area, sf::st_drop_geometry(areas), by = "area_id")
+stopifnot(nrow(unmatched) == 0)
+map_data <- areas |> left_join(residual_by_area, by = "area_id")
+
+map_data |>
+  ggplot() +
+  geom_sf(aes(fill = residual), color = NA) +
+  scale_fill_gradient2(low = "#237ba0", mid = "white", high = "#d45a42",
+                       midpoint = 0, na.value = "grey80") +
+  labs(title = "Residuals from the final regression model",
+       fill = "Pearson residual",
+       caption = "Grey = no analyzed observation; add your place, period, and source") +
+  theme_void()
+```
+
+For a point map, use an appropriate coordinate reference system and `geom_sf()` points or `geom_point()` with verified coordinates. Respect confidentiality when mapping individual records.
+
+## Final submission check
+
+Can a reader follow your question → DAG → variables → hypothesis → crude model → adjusted model → diagnostic decisions → interaction reasoning → results → limitations → residual map? Are reference groups, model scales, uncertainty methods, sample changes, and unresolved problems clear?
+
+## Optional code references
+
+These are package references for adapting the examples, not additional required readings.
+
+- [car: VIF and generalized VIF](https://cran.rstudio.org/web/packages/car/refman/car.html)
+- [sandwich: robust covariance estimators for linear and generalized linear models](https://sandwich.r-forge.r-project.org/articles/sandwich.html)
+- [R: model families, links, and quasi families](https://www.stat.ethz.ch/R-manual/R-devel/library/stats/html/family.html)
+- [MASS: negative-binomial regression](https://stat.ethz.ch/R-manual/R-devel/library/MASS/html/glm.nb.html)

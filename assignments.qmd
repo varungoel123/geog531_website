@@ -37,3 +37,7 @@ date-format: medium
 ### Homework 2: Developing your research question using DAGs (Due November 11, 11:59 pm)
 
 - [*Download HW2 Here*](./hw/hw2/GEOG531_HW2.pdf){target="_blank"}
+
+### Homework 3: Regression (to be submitted with final project Dec 13, 11:59 PM)
+
+- [*HW 3 Instructions*](./hw/hw3/GEOG531_HW3_Regression_to_Final_Project.qmd){target="_blank"}
