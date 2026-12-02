@@ -35,13 +35,13 @@ format:
 
 **Appointment link:** [Click Here](https://outlook.office.com/bookwithme/user/675339bb37584ebaa37d12437cb4f286@sc.edu/meetingtype/aKkUKwRTska6ndT42c8OWg2?anonymous&ep=mlink)
 
-**\]GEOG 531 Discussion Google Sheet:** [Click Here](https://docs.google.com/document/d/1xJYsN-XvXGxo5kVT6t6YVxS0irrbOyrHJXNy9pHaafc/edit?usp=sharing){target="_blank"}
+**GEOG 531 Discussion Google Sheet:** [Click Here](https://docs.google.com/document/d/1xJYsN-XvXGxo5kVT6t6YVxS0irrbOyrHJXNy9pHaafc/edit?usp=sharing){target="_blank"}
 
 ------------------------------------------------------------------------
 
 ### Updated Syllabus
 
-The latest class syllabus can downloaded [heGeog531_FA26_QuantitativeMethods_revised_2026_accessible_updated.pdf){target="_blank"}
+The latest [class syllabus can downloaded here](Geog531_FA26_QuantitativeMethods_revised_2026_accessible_updated.pdf)
 
 ### To Dos:
 
